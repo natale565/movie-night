@@ -1,9 +1,5 @@
 // ===== Config =====
-// Keys come from the .env file (see .env.example). Vite swaps these in at build time.
-const OMDB_API_KEY = import.meta.env.VITE_OMDB_API_KEY;
-const RAPIDAPI_KEY = import.meta.env.VITE_RAPIDAPI_KEY;
-const RAPIDAPI_HOST = 'advanced-movie-search.p.rapidapi.com';
-const STREAMING_API_HOST = 'streaming-availability.p.rapidapi.com';
+// API keys live on the server (see the /api folder). The browser only calls our own endpoints.
 const POSTER_BASE_URL = 'https://image.tmdb.org/t/p/w500';
 const STORAGE_KEY = 'titleSearches';
 const GENRE_STORAGE_KEY = 'genreSearches';
@@ -94,17 +90,13 @@ async function fetchMovieByTitle(title, { save = true } = {}) {
   showLoading(`Searching for "${title}"...`);
 
   try {
-    const url = `https://www.omdbapi.com/?apikey=${OMDB_API_KEY}&t=${encodeURIComponent(title)}`;
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    const response = await fetch(`/api/movie?title=${encodeURIComponent(title)}`);
+    const data = await response.json().catch(() => ({}));
 
-    const data = await response.json();
-    if (data.Response === 'False') {
-      const notFound = /not found/i.test(data.Error || '');
-      throw new Error(
-        notFound ? `We couldn't find "${title}". Check the spelling and try again.` : data.Error
-      );
+    if (response.status === 404) {
+      throw new Error(`We couldn't find "${title}". Check the spelling and try again.`);
     }
+    if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
 
     if (requestVersion !== searchVersion) return;
     renderTitleResult(data);
@@ -268,18 +260,10 @@ async function fetchMoviesByGenre(genreId, genreName, { save = true, page = 1 } 
   }
 
   try {
-    const url = `https://${RAPIDAPI_HOST}/discover/movie?with_genres=${genreId}&page=${page}`;
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'x-rapidapi-key': RAPIDAPI_KEY,
-        'x-rapidapi-host': RAPIDAPI_HOST,
-      },
-    });
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
-
-    const data = await response.json();
-    if (data.error) throw new Error(data.error.message || 'No movies found');
+    const params = new URLSearchParams({ id: genreId, page });
+    const response = await fetch(`/api/genre?${params}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
     if (requestVersion !== searchVersion) return;
 
     if (save && page === 1) saveGenreSearch(genreId, genreName);
@@ -356,25 +340,9 @@ function renderGenreResults(genreId, genreName, movies, currentPage, totalPages)
 
 async function fetchStreamingOptions(title, container) {
   container.textContent = 'Searching streaming services...';
-  if (!RAPIDAPI_KEY) {
-    container.textContent = 'Streaming search is not configured.';
-    return;
-  }
-
-  const url = new URL(`https://${STREAMING_API_HOST}/shows/search/title`);
-  url.searchParams.set('country', 'us');
-  url.searchParams.set('title', title);
-  url.searchParams.set('series_granularity', 'show');
-  url.searchParams.set('show_type', 'movie');
-  url.searchParams.set('output_language', 'en');
 
   try {
-    const response = await fetch(url, {
-      headers: {
-        'x-rapidapi-key': RAPIDAPI_KEY,
-        'x-rapidapi-host': STREAMING_API_HOST,
-      },
-    });
+    const response = await fetch(`/api/streaming?title=${encodeURIComponent(title)}`);
     if (!response.ok) throw new Error(`Request failed (${response.status})`);
     const data = await response.json();
     const show = Array.isArray(data) ? data[0] : data;
@@ -416,10 +384,6 @@ function closeGenreModal() {
 
 // ===== Init =====
 document.addEventListener('DOMContentLoaded', () => {
-  if (!OMDB_API_KEY || !RAPIDAPI_KEY) {
-    console.warn('Missing API keys. Copy .env.example to .env and add your keys.');
-  }
-
   // Title search
   $('movieName').addEventListener('submit', (event) => {
     event.preventDefault();

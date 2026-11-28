@@ -21,19 +21,29 @@
 
 1. Install dependencies: `npm install`
 2. Copy `.env.example` to `.env` and add your own API keys:
-   - `VITE_OMDB_API_KEY` from [OMDb](https://www.omdbapi.com/apikey.aspx)
-   - `VITE_RAPIDAPI_KEY` from [RapidAPI](https://rapidapi.com/)
+   - `OMDB_API_KEY` from [OMDb](https://www.omdbapi.com/apikey.aspx)
+   - `RAPIDAPI_KEY` from [RapidAPI](https://rapidapi.com/)
 3. Start the dev server: `npm run dev`
 
-`.env` is git-ignored, so keys never get committed. Note that this is a front-end-only app, so the keys are still included in the built JavaScript that the browser downloads.
+## How the API keys stay private
 
-## Deploying
+The browser never calls OMDb or RapidAPI directly. It calls this app's own serverless functions in `/api`:
 
-The GitHub Actions workflow in `.github/workflows/deploy.yml` builds the site and publishes it to GitHub Pages on every push to `main`. Add `VITE_OMDB_API_KEY` and `VITE_RAPIDAPI_KEY` under **Settings > Secrets and variables > Actions**, and set **Settings > Pages > Source** to **GitHub Actions**.
+- `GET /api/movie?title=Inception` looks up a movie on OMDb
+- `GET /api/genre?id=28&page=1` lists popular movies for a genre
+- `GET /api/streaming?title=Inception` finds where a movie is streaming
+
+Those functions read the keys from server environment variables and forward the request, so the keys never reach the browser. During `npm run dev`, a small Vite plugin in `vite.config.js` runs the same functions locally.
+
+## Deploying to Vercel
+
+1. Import the GitHub repo at [vercel.com/new](https://vercel.com/new). Vercel detects Vite automatically (build: `npm run build`, output: `dist`).
+2. Under **Settings > Environment Variables**, add `OMDB_API_KEY` and `RAPIDAPI_KEY`.
+3. Deploy. Every push to `main` redeploys automatically.
 
 # Live webpage
 
-[Click here to view page!](https://natale565.github.io/movie-night/)
+Live link coming soon (deploying to Vercel).
 
 ## Built with
 
@@ -42,6 +52,7 @@ The GitHub Actions workflow in `.github/workflows/deploy.yml` builds the site an
 - JavaScript
 - Bootstrap
 - Vite
+- Vercel serverless functions
 - Server-side APIs
 
 # API's used
